@@ -704,8 +704,15 @@ function spellLevels() {
         lv ? ctl('sp' + lv + '_' + i + '_p', { label: '已預備' }) : null,
         spellInput(lv, i, update)));
     }
-    const d = h('details', { class: 'lv' }, h('summary', {}, h('b', { text: lv ? lv + ' 環法術' : '戲法（0 環）' }), h('small', { class: 'kind', text: lv ? '　準備法術・要消耗法術位' : '　不耗法術位・無限次' }), cnt), body);
-    lvUpdaters.push(() => { update(); if (cnt.textContent) d.open = true; });
+    const kind = h('small', { class: 'kind', text: lv ? '　準備法術・要消耗法術位' : '　不耗法術位・無限次' });
+    const d = h('details', { class: 'lv' }, h('summary', {}, h('b', { text: lv ? lv + ' 環法術' : '戲法（0 環）' }), kind, cnt), body);
+    if (lv === 0) D.cantripUi = () => {
+      // 沒有戲法的職業（遊俠、聖武士）：標題改說明，沒填內容時預設收合；只在換職業時動一次，不跟使用者搶
+      const noCantrip = !!C.c && !(C.row && C.row.cantrips);
+      kind.textContent = noCantrip ? '　' + C.c.name + '沒有戲法，只有戰鬥風格、種族、專長給的才填這裡' : '　不耗法術位・無限次';
+      if (d.dataset.cls !== cfg.cls) { d.dataset.cls = cfg.cls; if (noCantrip && !cnt.textContent) d.open = false; }
+    };
+    lvUpdaters.push(() => { update(); if (cnt.textContent) d.open = true; if (D.cantripUi && lv === 0) D.cantripUi(); });
     wrap.append(d);
   }
   return wrap;
@@ -15448,6 +15455,13 @@ function updateSpellCap() {
   D.spellCap.textContent = t || '這個職業目前沒有施法能力。';
   const over = /多了/.test(t);
   D.spellCap.classList.toggle('warn', over);
+  if (D.cantripUi) D.cantripUi();
+  if (D.cantripNote) {
+    const noCantrip = !!C.c && !!C.row && !C.row.cantrips && !!C.row.prepared;
+    const style = { ranger: '戰鬥風格選「德魯伊教戰士」會多 2 個德魯伊戲法', paladin: '戰鬥風格選「受祝福的勇士」會多 2 個牧師戲法' }[cfg.cls];
+    D.cantripNote.hidden = !noCantrip;
+    D.cantripNote.textContent = noCantrip ? `${C.c.name}本身沒有戲法。${style ? style + '（要在挑選視窗勾「顯示所有職業的法術」）；' : ''}種族或專長給的戲法也填在「戲法」欄。` : '';
+  }
 }
 function renderClassSpells() {
   updateSpellCap();
@@ -15799,7 +15813,8 @@ function buildForm() {
         h('dl', {},
           h('dt', { text: '戲法' }), h('dd', { text: '不耗法術位、可無限次施放的小法術。升級時可替換 1 個。' }),
           h('dt', { text: '準備法術' }), h('dd', { text: '你目前會用的 1 環以上法術，從職業法術表選。2024 版沒有另外的「已知法術」，只有這份準備清單。' }),
-          h('dt', { text: '法術位（契約師叫契約法術位）' }), h('dd', { text: '施放準備法術的次數，不是法術本身。施放 1 次用掉 1 個，用完要休息才恢復。契約師的位數很少，但全部同一環，且短休就恢復。' }))),
+          h('dt', { text: '法術位（契約師叫契約法術位）' }), h('dd', { text: '施放準備法術的次數，不是法術本身，也不是「能選幾個法術」。施放 1 次用掉 1 個，用完要休息才恢復。契約師的位數很少，但全部同一環，且短休就恢復。' })),
+        D.cantripNote = h('p', { class: 'hint', hidden: true })),
       spellLevels()),
     sec('法術說明（第 3 頁）', h('p', { class: 'hint', text: '第 3 頁依序是：職業法術（跟著法術列表自動更新）、種族法術（自動）、補充說明（自己寫）。' }),
       h('h3', { class: 'subh', text: '職業法術（自動）' }),
